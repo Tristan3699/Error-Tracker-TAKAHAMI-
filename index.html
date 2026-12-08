@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Error Tracker Takahami</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--text:#1b1f24;--muted:#5f6b7a;--line:#d9dee5;--head:#1f4e78;--headtxt:#fff;--accent:#1f4e78;--majbg:#fbd5cc;--majtx:#9c0006;--minbg:#fff2cc;--mintx:#7f6000;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#14181d;--card:#1d232b;--text:#e8ecf1;--muted:#9aa6b4;--line:#323b46;--head:#2b5f8f;--headtxt:#fff;--accent:#5b9bd5;--majbg:#5a2420;--majtx:#ffb4a8;--minbg:#4d4217;--mintx:#ffe08a;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#14181d;--card:#1d232b;--text:#e8ecf1;--muted:#9aa6b4;--line:#323b46;--head:#2b5f8f;--headtxt:#fff;--accent:#5b9bd5;--majbg:#5a2420;--majtx:#ffb4a8;--minbg:#4d4217;--mintx:#ffe08a;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:Arial,Helvetica,sans-serif;font-size:14px}
+.wrap{max-width:1100px;margin:0 auto;padding:16px}
+h1{font-size:20px;margin:4px 0 14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:14px;margin-bottom:14px}
+form{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;align-items:end}
+label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)}
+.full{grid-column:1/-1}
+input,select,textarea{font:inherit;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:8px;width:100%}
+textarea{resize:vertical;min-height:38px}
+button{font:inherit;cursor:pointer;border:0;border-radius:6px;padding:9px 14px;background:var(--accent);color:#fff}
+button.ghost{background:transparent;color:var(--text);border:1px solid var(--line)}
+a.btn{font:inherit;text-decoration:none;border:1px solid var(--line);border-radius:6px;padding:9px 14px;color:var(--text);white-space:nowrap}
+button.del{background:transparent;color:var(--muted);padding:4px 8px;border:1px solid var(--line)}
+.bar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+.bar input,.bar select{flex:1 1 160px;width:auto}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;min-width:760px}
+th{background:var(--head);color:var(--headtxt);text-align:center;padding:9px;font-size:13px;border:1px solid var(--line)}
+td{border:1px solid var(--line);padding:8px;vertical-align:top;overflow-wrap:anywhere}
+td.c{text-align:center;white-space:nowrap}
+.g{display:inline-block;font-weight:bold;border-radius:6px;padding:4px 10px}
+.g.Major{background:var(--majbg);color:var(--majtx)}
+.g.Minor{background:var(--minbg);color:var(--mintx)}
+.msg{color:var(--muted);padding:14px;text-align:center}
+.count{color:var(--muted);font-size:12px;margin-top:8px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>Error Tracker Takahami</h1>
+<div class="card">
+<form id="f">
+<label>Agent Name<input id="agent" required></label>
+<label>Offense<input id="offense" required></label>
+<label>Date<input id="date" type="date" required></label>
+<label>Offense Gravity<select id="grav"><option>Minor</option><option>Major</option></select></label>
+<label class="full">Action Plan<textarea id="plan"></textarea></label>
+<div class="full"><button type="submit" id="add">Add entry</button></div>
+</form>
+</div>
+<div class="card">
+<div class="bar">
+<input id="q" placeholder="Search agent, offense or action plan">
+<select id="fg"><option value="">All gravity</option><option>Major</option><option>Minor</option></select>
+<a class="btn" href="https://docs.google.com/spreadsheets/d/1BsNa11OXFgx0Dp4fEsfIySMwD5qoqIpdzr_kL7BtdYI/edit?gid=0#gid=0" target="_blank" rel="noopener noreferrer">Open Google Sheet</a>
+</div>
+<div class="scroll"><table>
+<thead><tr><th>Agent Name</th><th>Offense</th><th>Date</th><th>Offense Gravity</th><th>Action Plan</th></tr></thead>
+<tbody id="rows"></tbody>
+</table></div>
+<div class="msg" id="msg">Loading…</div>
+<div class="count" id="count"></div>
+<div class="count" id="live"></div>
+</div>
+</div>
+<script>
+(function(){
+// Paste your Apps Script web app URL here (see setup steps).
+var API_URL='https://script.google.com/macros/s/AKfycbyPVSeUL4QE0RSVbYRrwQdIRF7I_4lZAtyYxvNiygenDCfZ51EIusIuxTsJfAcU0TYJ/exec';
+var SHEET_URL='https://docs.google.com/spreadsheets/d/1BsNa11OXFgx0Dp4fEsfIySMwD5qoqIpdzr_kL7BtdYI/edit?gid=0#gid=0';
+var $=function(i){return document.getElementById(i)};
+var entries=[],loaded=false,ready=API_URL.indexOf('https://')===0;
+$('date').value=new Date().toISOString().slice(0,10);
+
+function fmt(d){var m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(d||'');if(!m)return d||'';
+ return new Date(+m[1],+m[2]-1,+m[3]).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})}
+function status(t){$('msg').hidden=!t;$('msg').textContent=t||''}
+
+function render(){
+ var q=$('q').value.trim().toLowerCase(),g=$('fg').value,tb=$('rows');
+ tb.textContent='';
+ var list=entries.filter(function(e){
+  if(g&&e.gravity!==g)return false;
+  return !q||[e.agent,e.offense,e.plan].join(' ').toLowerCase().indexOf(q)>-1});
+ list.forEach(function(e){
+  var tr=document.createElement('tr');
+  function td(t,c){var x=document.createElement('td');x.textContent=t||'';if(c)x.className=c;tr.appendChild(x);return x}
+  td(e.agent);td(e.offense);td(e.date,'c');
+  var cell=td('','c'),sp=document.createElement('span');
+  sp.className='g '+(e.gravity==='Major'?'Major':e.gravity==='Minor'?'Minor':'');sp.textContent=e.gravity;cell.appendChild(sp);
+  td(e.plan);tb.appendChild(tr)});
+ if(!loaded)return;
+ status(list.length?'':(entries.length?'No entries match your filter.':'No entries yet. Add the first one above.'));
+ $('count').textContent=entries.length?list.length+' of '+entries.length+' entries':'';
+}
+$('q').oninput=render;$('fg').onchange=render;
+
+function load(){
+ return fetch(API_URL).then(function(r){return r.json()}).then(function(d){
+  if(!d||!Array.isArray(d.values))throw new Error('Unexpected reply from the script');
+  entries=d.values.map(function(r){return{agent:r[0]||'',offense:r[1]||'',date:r[2]||'',gravity:r[3]||'',plan:r[4]||''}})
+   .filter(function(e){return e.agent||e.offense||e.date||e.gravity||e.plan}).reverse();
+  loaded=true;$('live').textContent='Synced with Google Sheets';render();
+ }).catch(function(e){loaded=true;entries=[];render();status('Could not load entries: '+e.message)});
+}
+
+$('f').onsubmit=function(ev){
+ ev.preventDefault();
+ if(!ready){status('Setup needed: paste your Apps Script web app URL into API_URL.');return}
+ var b=$('add');b.disabled=true;
+ var row=[$('agent').value.trim(),$('offense').value.trim(),fmt($('date').value),$('grav').value,$('plan').value.trim()];
+ fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({row:row})})
+  .then(function(r){return r.json()})
+  .then(function(d){
+   if(!d||!d.ok)throw new Error((d&&d.error)||'Save failed');
+   $('agent').value='';$('offense').value='';$('plan').value='';$('grav').value='Minor';
+   return load();
+  })
+  .catch(function(e){status('Could not save: '+e.message)})
+  .then(function(){b.disabled=false});
+};
+
+if(ready){load();setInterval(load,60000)}
+else{loaded=true;status('Setup needed: paste your Apps Script web app URL into API_URL at the top of the script.')}
+})();
+</script>
+</body>
+</html>
