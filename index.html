@@ -31,7 +31,7 @@ a.btn{text-decoration:none;border:1px solid var(--line);border-radius:6px;paddin
 .bar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
 .bar input,.bar select{flex:1 1 150px;width:auto}
 .scroll{overflow-x:auto}
-table{border-collapse:collapse;width:100%;min-width:1150px}
+table{border-collapse:collapse;width:100%;min-width:1500px}
 th{background:var(--head);color:#fff;padding:9px;font-size:13px;border:1px solid var(--line)}
 td{border:1px solid var(--line);padding:8px;vertical-align:top;overflow-wrap:anywhere}
 td.c{text-align:center}td.c.nw{white-space:nowrap}
@@ -40,6 +40,7 @@ td select{width:auto;padding:5px}
 .g,.tag{display:inline-block;font-weight:bold;border-radius:6px;padding:3px 9px;font-size:12px}
 .g.Major,.tag.r{background:var(--redbg);color:var(--redtx)}.g.Minor,.tag.y{background:var(--ylbg);color:var(--yltx)}
 .tag{display:block;margin-top:4px}
+.del{background:transparent;color:var(--redtx);border:1px solid var(--line);padding:5px 9px}
 .msg,.count{color:var(--muted);text-align:center;padding:10px;font-size:12px}
 </style>
 </head>
@@ -59,6 +60,7 @@ td select{width:auto;padding:5px}
 <div class="card">
 <form id="f">
 <label>Agent Name<input id="agent" required></label>
+<label>Auditor Name<input id="auditor" required></label>
 <label>Date<input id="date" type="date" required></label>
 <label>Error Category<select id="cat" required></select></label>
 <label>Process Step<select id="step" required></select></label>
@@ -78,7 +80,7 @@ td select{width:auto;padding:5px}
 <a class="btn" id="sheet" target="_blank" rel="noopener noreferrer">Open Google Sheet</a>
 </div>
 <div class="scroll"><table>
-<thead><tr><th>Agent</th><th>Offense</th><th>Date</th><th>Gravity</th><th>Category</th><th>Process Step</th><th>Action Plan</th><th>Due</th><th>Status</th><th>Recurred?</th><th>Flag</th></tr></thead>
+<thead><tr><th>Agent</th><th>Offense</th><th>Date</th><th>Gravity</th><th>Category</th><th>Process Step</th><th>Action Plan</th><th>Due</th><th>Status</th><th>Recurred?</th><th>Flag</th><th>Auditor</th><th>Logged At</th><th></th></tr></thead>
 <tbody id="rows"></tbody>
 </table></div>
 <div class="msg" id="msg">Loading…</div>
@@ -100,6 +102,7 @@ var WINDOW=90,DAY=864e5;
 var $=function(i){return document.getElementById(i)};
 var entries=[],loaded=false,ready=API_URL.indexOf('https://')===0;
 $('sheet').href=SHEET_URL;
+try{$('auditor').value=localStorage.getItem('auditor')||''}catch(x){}
 
 function fill(id,list,blank){var s=$(id);s.textContent='';
  if(blank){var o=document.createElement('option');o.value='';o.textContent=blank;s.appendChild(o)}
@@ -134,6 +137,8 @@ function post(obj){return fetch(API_URL,{method:'POST',headers:{'Content-Type':'
 function update(e,fields){post({action:'update',row:e.row,expect:{agent:e.agent,date:e.date},fields:fields})
  .then(load).catch(function(x){status('Could not update: '+x.message);render()})}
 
+function del(e){post({action:'delete',row:e.row,expect:{agent:e.agent,date:e.date}}).then(load).catch(function(x){status('Could not delete: '+x.message);render()})}
+
 function render(){
  var today=new Date();today.setHours(0,0,0,0);var lo=today.getTime()-WINDOW*DAY;
  entries.forEach(function(e){e.d=parseD(e.date);e.du=parseD(e.dueDate);
@@ -151,7 +156,7 @@ function render(){
  var list=entries.filter(function(e){
   if(g&&e.gravity!==g)return false;
   if(fs==='todo'&&e.status==='Done')return false;if(fs==='over'&&!e.od)return false;if(fs==='done'&&e.status!=='Done')return false;
-  return !q||[e.agent,e.offense,e.plan].join(' ').toLowerCase().indexOf(q)>-1});
+  return !q||[e.agent,e.offense,e.plan,e.auditor].join(' ').toLowerCase().indexOf(q)>-1});
  list.forEach(function(e){
   var tr=document.createElement('tr');if(e.od)tr.className='od';
   function td(t,c){var x=document.createElement('td');x.textContent=t||'';if(c)x.className=c;tr.appendChild(x);return x}
@@ -163,7 +168,10 @@ function render(){
   var rc=td('','c');if(e.status==='Done')rc.appendChild(sel(['Yes','No'],e.recurred,true,function(v){update(e,{recurred:v})}));
   var fc=td('','');if(e.n>=2){var f=document.createElement('span');f.className='tag '+(e.n>=3?'r':'y');
    f.textContent='Repeat ×'+e.n+' → '+LEVELS[Math.min(e.n-1,LEVELS.length-1)];fc.appendChild(f)}
-  tb.appendChild(tr)});
+  td(e.auditor);td(e.logged,'c');
+  var xc=td('','c'),db=document.createElement('button');db.className='del';db.textContent='Delete';
+  db.onclick=function(){if(db.dataset.s==='1'){db.disabled=true;del(e)}else{db.dataset.s='1';db.textContent='Confirm?';setTimeout(function(){db.dataset.s='';db.textContent='Delete'},3000)}};
+  xc.appendChild(db);tb.appendChild(tr)});
  if(!loaded)return;
  status(list.length?'':(entries.length?'No entries match your filters.':'No entries yet. Add the first one above.'));
  $('count').textContent=entries.length?list.length+' of '+entries.length+' entries':'';
@@ -172,15 +180,15 @@ function render(){
 
 function load(){return fetch(API_URL).then(function(r){return r.json()}).then(function(d){
  if(!d||!Array.isArray(d.values))throw new Error('Unexpected reply from the script');
- entries=[];d.values.forEach(function(r,i){var e={row:i+2,agent:(r[0]||'').trim(),offense:r[1]||'',date:r[2]||'',gravity:r[3]||'',plan:r[4]||'',cat:r[5]||'',step:r[6]||'',dueDate:r[7]||'',status:r[8]||'Open',recurred:r[9]||''};
+ entries=[];d.values.forEach(function(r,i){var e={row:i+2,agent:(r[0]||'').trim(),offense:r[1]||'',date:r[2]||'',gravity:r[3]||'',plan:r[4]||'',cat:r[5]||'',step:r[6]||'',dueDate:r[7]||'',status:r[8]||'Open',recurred:r[9]||'',auditor:r[10]||'',logged:r[11]||''};
   if(e.agent||e.offense||e.date)entries.push(e)});
  entries.reverse();loaded=true;$('live').textContent='Synced with Google Sheets';render();
 }).catch(function(e){loaded=true;entries=[];render();status('Could not load entries: '+e.message)})}
 
 $('f').onsubmit=function(ev){ev.preventDefault();
  if(!ready){status('Setup needed: paste your Apps Script web app URL into API_URL.');return}
- var b=$('add');b.disabled=true;
- var row=[$('agent').value.trim(),$('offense').value.trim(),$('date').value,$('grav').value,$('plan').value.trim(),$('cat').value,$('step').value,$('due').value,$('status').value,''];
+ var b=$('add');b.disabled=true;try{localStorage.setItem('auditor',$('auditor').value.trim())}catch(x){}
+ var row=[$('agent').value.trim(),$('offense').value.trim(),$('date').value,$('grav').value,$('plan').value.trim(),$('cat').value,$('step').value,$('due').value,$('status').value,'',$('auditor').value.trim()];
  post({action:'add',row:row}).then(function(){
   $('agent').value='';$('offense').value='';$('plan').value='';$('cat').value='';$('step').value='';$('grav').value='Minor';$('status').value='Open';
   return load()}).catch(function(e){status('Could not save: '+e.message)}).then(function(){b.disabled=false})};
