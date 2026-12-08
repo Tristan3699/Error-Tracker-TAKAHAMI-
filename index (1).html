@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Error Tracker Takahami</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--text:#1b1f24;--muted:#5f6b7a;--line:#d9dee5;--head:#1f4e78;--accent:#1f4e78;--redbg:#fbd5cc;--redtx:#9c0006;--ylbg:#fff2cc;--yltx:#7f6000;--grbg:#d9f0dc;--grtx:#1e6b2e;--bar:#5b9bd5;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#14181d;--card:#1d232b;--text:#e8ecf1;--muted:#9aa6b4;--line:#323b46;--head:#2b5f8f;--accent:#5b9bd5;--redbg:#5a2420;--redtx:#ffb4a8;--ylbg:#4d4217;--yltx:#ffe08a;--grbg:#1f4a27;--grtx:#a8e6b4;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#14181d;--card:#1d232b;--text:#e8ecf1;--muted:#9aa6b4;--line:#323b46;--head:#2b5f8f;--accent:#5b9bd5;--redbg:#5a2420;--redtx:#ffb4a8;--ylbg:#4d4217;--yltx:#ffe08a;--grbg:#1f4a27;--grtx:#a8e6b4;color-scheme:dark}
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:Arial,Helvetica,sans-serif;font-size:14px}
+.wrap{max-width:1300px;margin:0 auto;padding:16px}
+h1{font-size:20px;margin:4px 0 14px}h2{font-size:14px;margin:0 0 10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:14px;margin-bottom:14px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px}
+.stat b{display:block;font-size:26px}.stat span{color:var(--muted);font-size:12px}
+.stat.bad b{color:var(--redtx)}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px}
+.bl{display:grid;grid-template-columns:minmax(120px,1.2fr) 2fr 28px;gap:8px;align-items:center;margin:5px 0;font-size:12px}
+.bl i{display:block;height:10px;background:var(--bar);border-radius:5px}
+form{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;align-items:end}
+label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)}
+.full{grid-column:1/-1}
+input,select,textarea{font:inherit;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:8px;width:100%}
+textarea{resize:vertical;min-height:38px}
+button{font:inherit;cursor:pointer;border:0;border-radius:6px;padding:9px 14px;background:var(--accent);color:#fff}
+a.btn{text-decoration:none;border:1px solid var(--line);border-radius:6px;padding:9px 14px;color:var(--text);white-space:nowrap}
+.bar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+.bar input,.bar select{flex:1 1 150px;width:auto}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;min-width:1150px}
+th{background:var(--head);color:#fff;padding:9px;font-size:13px;border:1px solid var(--line)}
+td{border:1px solid var(--line);padding:8px;vertical-align:top;overflow-wrap:anywhere}
+td.c{text-align:center}td.c.nw{white-space:nowrap}
+tr.od td{background:var(--redbg)}
+td select{width:auto;padding:5px}
+.g,.tag{display:inline-block;font-weight:bold;border-radius:6px;padding:3px 9px;font-size:12px}
+.g.Major,.tag.r{background:var(--redbg);color:var(--redtx)}.g.Minor,.tag.y{background:var(--ylbg);color:var(--yltx)}
+.tag{display:block;margin-top:4px}
+.msg,.count{color:var(--muted);text-align:center;padding:10px;font-size:12px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>Error Tracker Takahami</h1>
+<div class="stats">
+<div class="stat"><b id="sOpen">0</b><span>Open action plans</span></div>
+<div class="stat bad"><b id="sOver">0</b><span>Overdue</span></div>
+<div class="stat bad"><b id="sRep">0</b><span>Repeat mistakes (90 days)</span></div>
+<div class="stat"><b id="sDone">0</b><span>Done</span></div>
+</div>
+<div class="two">
+<div class="card"><h2>Top error categories (last 90 days)</h2><div id="bCat"></div></div>
+<div class="card"><h2>Process steps most often missed (last 90 days)</h2><div id="bStep"></div></div>
+</div>
+<div class="card">
+<form id="f">
+<label>Agent Name<input id="agent" required></label>
+<label>Date<input id="date" type="date" required></label>
+<label>Error Category<select id="cat" required></select></label>
+<label>Process Step<select id="step" required></select></label>
+<label>Offense Gravity<select id="grav"><option>Minor</option><option>Major</option></select></label>
+<label>Action Plan Due<input id="due" type="date"></label>
+<label>Status<select id="status"></select></label>
+<label class="full">Offense (what happened)<input id="offense" required></label>
+<label class="full">Action Plan<textarea id="plan"></textarea></label>
+<div class="full"><button type="submit" id="add">Add entry</button></div>
+</form>
+</div>
+<div class="card">
+<div class="bar">
+<input id="q" placeholder="Search agent, offense or action plan">
+<select id="fs"><option value="todo">Needs follow-up</option><option value="over">Overdue only</option><option value="done">Done</option><option value="all">All entries</option></select>
+<select id="fg"><option value="">All gravity</option><option>Major</option><option>Minor</option></select>
+<a class="btn" id="sheet" target="_blank" rel="noopener noreferrer">Open Google Sheet</a>
+</div>
+<div class="scroll"><table>
+<thead><tr><th>Agent</th><th>Offense</th><th>Date</th><th>Gravity</th><th>Category</th><th>Process Step</th><th>Action Plan</th><th>Due</th><th>Status</th><th>Recurred?</th><th>Flag</th></tr></thead>
+<tbody id="rows"></tbody>
+</table></div>
+<div class="msg" id="msg">Loading…</div>
+<div class="count" id="count"></div>
+<div class="count" id="live"></div>
+</div>
+</div>
+<script>
+(function(){
+// Paste your Apps Script web app URL here.
+var API_URL='https://script.google.com/macros/s/AKfycbwmEB8cjakHaqokbLmEES_eMfi6iiDZ0YrhZK7EBKGD3qxukA9iA-ltMoNm2afmFdMB/exec';
+var SHEET_URL='https://docs.google.com/spreadsheets/d/1BsNa11OXFgx0Dp4fEsfIySMwD5qoqIpdzr_kL7BtdYI/edit?gid=0#gid=0';
+// Edit these lists to match your process (keep them identical to Code.gs).
+var CATS=['Missed appeal deadline','Incomplete appeal packet','Follow-up not done','Wrong negotiation / adjustment','Wrong payer or contact used','Documentation not updated','Other'];
+var STEPS=['Claim review','Underpayment identification','Negotiation','Appeal submission','Appeal follow-up','Documentation / notes','Closing the claim'];
+var STATUS=['Open','In Progress','Done'];
+var LEVELS=['Verbal coaching','Written coaching','Escalate to manager'];
+var WINDOW=90,DAY=864e5;
+var $=function(i){return document.getElementById(i)};
+var entries=[],loaded=false,ready=API_URL.indexOf('https://')===0;
+$('sheet').href=SHEET_URL;
+
+function fill(id,list,blank){var s=$(id);s.textContent='';
+ if(blank){var o=document.createElement('option');o.value='';o.textContent=blank;s.appendChild(o)}
+ list.forEach(function(v){var o=document.createElement('option');o.textContent=v;s.appendChild(o)})}
+fill('cat',CATS,'Select…');fill('step',STEPS,'Select…');fill('status',STATUS);
+function iso(d){var m=d.getMonth()+1,x=d.getDate();return d.getFullYear()+'-'+(m<10?'0':'')+m+'-'+(x<10?'0':'')+x}
+var now=new Date();$('date').value=iso(now);$('due').value=iso(new Date(now.getTime()+7*DAY));
+
+var MON={jan:0,feb:1,mar:2,apr:3,may:4,jun:5,jul:6,aug:7,sep:8,oct:9,nov:10,dec:11};
+function parseD(s){s=(s||'').trim();if(!s)return null;var m;
+ if(m=/^(\d{4})-(\d{2})-(\d{2})/.exec(s))return new Date(+m[1],+m[2]-1,+m[3]);
+ if(m=/^([A-Za-z]{3})[a-z]*\.?\s+(\d{1,2}),?\s+(\d{4})$/.exec(s)){var k=MON[m[1].toLowerCase()];if(k!=null)return new Date(+m[3],k,+m[2])}
+ var t=Date.parse(s);if(isNaN(t))return null;var d=new Date(t);return new Date(d.getFullYear(),d.getMonth(),d.getDate())}
+function status(t){$('msg').hidden=!t;$('msg').textContent=t||''}
+
+function bars(id,counts){var box=$(id);box.textContent='';
+ var arr=Object.keys(counts).map(function(k){return[k,counts[k]]}).sort(function(a,b){return b[1]-a[1]}).slice(0,6);
+ if(!arr.length){box.textContent='No data yet.';box.className='count';return}
+ box.className='';var mx=arr[0][1];
+ arr.forEach(function(p){var r=document.createElement('div');r.className='bl';
+  var a=document.createElement('span');a.textContent=p[0];
+  var b=document.createElement('span'),i=document.createElement('i');i.style.width=Math.max(6,p[1]/mx*100)+'%';b.appendChild(i);
+  var c=document.createElement('span');c.textContent=p[1];r.appendChild(a);r.appendChild(b);r.appendChild(c);box.appendChild(r)})}
+
+function sel(list,val,blank,fn){var s=document.createElement('select');
+ if(blank){var o=document.createElement('option');o.value='';o.textContent='—';s.appendChild(o)}
+ list.forEach(function(v){var o=document.createElement('option');o.textContent=v;o.selected=v===val;s.appendChild(o)});
+ s.value=val||'';s.onchange=function(){s.disabled=true;fn(s.value)};return s}
+
+function post(obj){return fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(obj)})
+ .then(function(r){return r.json()}).then(function(d){if(!d||!d.ok)throw new Error((d&&d.error)||'Save failed');return d})}
+function update(e,fields){post({action:'update',row:e.row,expect:{agent:e.agent,date:e.date},fields:fields})
+ .then(load).catch(function(x){status('Could not update: '+x.message);render()})}
+
+function render(){
+ var today=new Date();today.setHours(0,0,0,0);var lo=today.getTime()-WINDOW*DAY;
+ entries.forEach(function(e){e.d=parseD(e.date);e.du=parseD(e.dueDate);
+  e.od=!!e.du&&e.du<today&&e.status!=='Done';e.n=0;
+  if(e.agent&&e.cat&&e.d){var k=e.agent.toLowerCase(),l=e.d.getTime()-WINDOW*DAY;
+   entries.forEach(function(o){if(o.d&&o.cat===e.cat&&o.agent.toLowerCase()===k&&o.d<=e.d&&o.d.getTime()>=l)e.n++})}});
+ var open=0,over=0,done=0,reps={},cc={},sc={};
+ entries.forEach(function(e){if(e.status==='Done')done++;else open++;if(e.od)over++;
+  if(e.d&&e.d.getTime()>=lo){if(e.cat)cc[e.cat]=(cc[e.cat]||0)+1;if(e.step)sc[e.step]=(sc[e.step]||0)+1;
+   if(e.cat&&e.agent)reps[e.agent.toLowerCase()+'|'+e.cat]=(reps[e.agent.toLowerCase()+'|'+e.cat]||0)+1}});
+ $('sOpen').textContent=open;$('sOver').textContent=over;$('sDone').textContent=done;
+ $('sRep').textContent=Object.keys(reps).filter(function(k){return reps[k]>=2}).length;
+ bars('bCat',cc);bars('bStep',sc);
+ var q=$('q').value.trim().toLowerCase(),g=$('fg').value,fs=$('fs').value,tb=$('rows');tb.textContent='';
+ var list=entries.filter(function(e){
+  if(g&&e.gravity!==g)return false;
+  if(fs==='todo'&&e.status==='Done')return false;if(fs==='over'&&!e.od)return false;if(fs==='done'&&e.status!=='Done')return false;
+  return !q||[e.agent,e.offense,e.plan].join(' ').toLowerCase().indexOf(q)>-1});
+ list.forEach(function(e){
+  var tr=document.createElement('tr');if(e.od)tr.className='od';
+  function td(t,c){var x=document.createElement('td');x.textContent=t||'';if(c)x.className=c;tr.appendChild(x);return x}
+  td(e.agent);td(e.offense);td(e.date,'c nw');
+  var gc=td('','c'),sp=document.createElement('span');sp.className='g '+(e.gravity==='Major'?'Major':e.gravity==='Minor'?'Minor':'');sp.textContent=e.gravity;gc.appendChild(sp);
+  td(e.cat);td(e.step);td(e.plan);
+  var dc=td(e.dueDate,'c nw');if(e.od){var t=document.createElement('span');t.className='tag r';t.textContent='Overdue';dc.appendChild(t)}
+  td('','c').appendChild(sel(STATUS,e.status,false,function(v){update(e,{status:v})}));
+  var rc=td('','c');if(e.status==='Done')rc.appendChild(sel(['Yes','No'],e.recurred,true,function(v){update(e,{recurred:v})}));
+  var fc=td('','');if(e.n>=2){var f=document.createElement('span');f.className='tag '+(e.n>=3?'r':'y');
+   f.textContent='Repeat ×'+e.n+' → '+LEVELS[Math.min(e.n-1,LEVELS.length-1)];fc.appendChild(f)}
+  tb.appendChild(tr)});
+ if(!loaded)return;
+ status(list.length?'':(entries.length?'No entries match your filters.':'No entries yet. Add the first one above.'));
+ $('count').textContent=entries.length?list.length+' of '+entries.length+' entries':'';
+}
+['q','fs','fg'].forEach(function(i){$(i).oninput=render;$(i).onchange=render});
+
+function load(){return fetch(API_URL).then(function(r){return r.json()}).then(function(d){
+ if(!d||!Array.isArray(d.values))throw new Error('Unexpected reply from the script');
+ entries=[];d.values.forEach(function(r,i){var e={row:i+2,agent:(r[0]||'').trim(),offense:r[1]||'',date:r[2]||'',gravity:r[3]||'',plan:r[4]||'',cat:r[5]||'',step:r[6]||'',dueDate:r[7]||'',status:r[8]||'Open',recurred:r[9]||''};
+  if(e.agent||e.offense||e.date)entries.push(e)});
+ entries.reverse();loaded=true;$('live').textContent='Synced with Google Sheets';render();
+}).catch(function(e){loaded=true;entries=[];render();status('Could not load entries: '+e.message)})}
+
+$('f').onsubmit=function(ev){ev.preventDefault();
+ if(!ready){status('Setup needed: paste your Apps Script web app URL into API_URL.');return}
+ var b=$('add');b.disabled=true;
+ var row=[$('agent').value.trim(),$('offense').value.trim(),$('date').value,$('grav').value,$('plan').value.trim(),$('cat').value,$('step').value,$('due').value,$('status').value,''];
+ post({action:'add',row:row}).then(function(){
+  $('agent').value='';$('offense').value='';$('plan').value='';$('cat').value='';$('step').value='';$('grav').value='Minor';$('status').value='Open';
+  return load()}).catch(function(e){status('Could not save: '+e.message)}).then(function(){b.disabled=false})};
+
+if(ready){load();setInterval(load,60000)}else{loaded=true;status('Setup needed: paste your Apps Script web app URL into API_URL near the top of the script.')}
+})();
+</script>
+</body>
+</html>
